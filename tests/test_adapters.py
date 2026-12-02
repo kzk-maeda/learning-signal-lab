@@ -43,6 +43,11 @@ class AdapterTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.answer(({"answer_text": "private"},))
 
+    def test_bedrock_request_omits_temperature_unsupported_by_ergo(self):
+        client = FakeClient()
+        BedrockErgo(client).answer((ROW,))
+        self.assertEqual(client.request["inferenceConfig"], {"maxTokens": 8192})
+
     def test_release_threshold_at_boundary(self):
         with self.assertRaises(ValueError):
             Evidence.project({**asdict(ROW), "observed_learners": 4})

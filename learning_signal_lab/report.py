@@ -118,7 +118,8 @@ class BedrockErgo:
             modelId=self.model_id,
             system=[{"text": REVIEW_INSTRUCTIONS}],
             messages=[{"role": "user", "content": [{"text": payload}]}],
-            inferenceConfig={"temperature": 0, "maxTokens": 8192},
+            # Ergo rejects the temperature field with a ValidationException.
+            inferenceConfig={"maxTokens": 8192},
         )
         # Standard Global list price as of 2026-12-02, per million uncached tokens.
         usage = response.get("usage", {})

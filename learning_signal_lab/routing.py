@@ -72,8 +72,11 @@ class _LazyBedrockClient:
             return self.client.converse(**request)
         except RoutingError:
             raise
-        except Exception:
-            raise RoutingError("Bedrock Converse request failed.") from None
+        except Exception as error:
+            # Only the class name: provider messages may echo request details.
+            raise RoutingError(
+                f"Bedrock Converse request failed ({type(error).__name__})."
+            ) from None
 
 
 def _switchyard_endpoint(url: str | None) -> str:

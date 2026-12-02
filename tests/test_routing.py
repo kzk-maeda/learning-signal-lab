@@ -61,6 +61,30 @@ class RoutingTest(unittest.TestCase):
             self.assertIsNone(result.reported_model)
             self.assertIsNone(result.model_source)
 
+    def test_converse_failure_reports_exception_class_but_not_its_message(self):
+        class ValidationException(Exception):
+            pass
+
+        with patch.object(routing, "_bedrock_client") as factory:
+            factory.return_value.converse.side_effect = ValidationException("secret-detail")
+            model = routing.make_selector("ergo", region="us-east-1", allow_live=True)(ROWS)
+            with self.assertRaises(routing.RoutingError) as raised:
+                model.answer(ROWS)
+        message = str(raised.exception)
+        self.assertEqual(message, "Bedrock Converse request failed (ValidationException).")
+        self.assertNotIn("secret-detail", message)
+        self.assertIsNone(raised.exception.__cause__)
+
+    def test_client_construction_failure_reports_exception_class(self):
+        class NoRegionError(Exception):
+            pass
+
+        with patch.object(routing, "_bedrock_client", side_effect=NoRegionError("detail")):
+            model = routing.make_selector("ergo", region="us-east-1", allow_live=True)(ROWS)
+            with self.assertRaises(routing.RoutingError) as raised:
+                model.answer(ROWS)
+        self.assertEqual(str(raised.exception), "Bedrock Converse request failed (NoRegionError).")
+
     def test_gateway_url_is_normalized_and_unsafe_forms_are_rejected(self):
         for url in (
             "https://gateway.example", GATEWAY, GATEWAY + "/chat/completions/",
