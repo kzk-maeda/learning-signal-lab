@@ -8,9 +8,17 @@ from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from typing import Literal, Protocol
 
 from .analysis import analyze
+from .observation import HistoryUnavailable
 from .report import Answer, Evidence, Router, select_rows
+
+
+class EvaluationObserver(Protocol):
+    def invoke(self, evidence: tuple[Evidence, ...], case_id: str) -> Answer: ...
+
+    def finish(self, status: Literal["ok", "error"], passed: bool) -> dict | None: ...
 
 
 def evidence_for(path, min_learners, limit):
@@ -37,25 +45,40 @@ def _input_subset(fixture, orders):
         yield path
 
 
-def evaluate(fixture: Path, cases: list, router: Router) -> dict:
+def evaluate(fixture: Path, cases: list, router: Router, *,
+             observer: EvaluationObserver | None = None) -> dict:
     results = []
     total_cost = Decimal(0)
     total_retries = 0
     costs_known = retries_known = True
     for case in cases:
-        with _input_subset(fixture, case.get("orders")) as path:
-            start = perf_counter()
-            answer: Answer | None = None
-            try:
+        start = perf_counter()
+        answer: Answer | None = None
+        observed_invocation = False
+        status: Literal["ok", "error"] = "error"
+        passed = False
+        try:
+            with _input_subset(fixture, case.get("orders")) as path:
+                # Exclude synthetic fixture preparation from successful-path latency.
+                start = perf_counter()
                 evidence = evidence_for(path, case["min_learners"], case["limit"])
-                answer = router(evidence).answer(evidence)
-                passed = select_rows(evidence, answer) == case["expected"]
-            except Exception:
-                # A failed request counts toward the denominator. Its usage may be unknown.
-                passed = False
-            elapsed_ms = (perf_counter() - start) * 1000
-        cost = answer.cost_usd if answer else None
-        retries = answer.retries if answer else None
+                if observer is None:
+                    answer = router(evidence).answer(evidence)
+                else:
+                    observed_invocation = True
+                    answer = observer.invoke(evidence, case["id"])
+                rows = select_rows(evidence, answer)
+                status = "ok"
+                passed = rows == case["expected"]
+        except HistoryUnavailable:
+            raise
+        except Exception:
+            # Both input and provider failures count against overall accuracy.
+            passed = False
+        elapsed_ms = (perf_counter() - start) * 1000
+        model_run = observer.finish(status, passed) if observed_invocation else None
+        cost = getattr(answer, "cost_usd", None)
+        retries = getattr(answer, "retries", None)
         if cost is None:
             costs_known = False
         else:
@@ -64,8 +87,11 @@ def evaluate(fixture: Path, cases: list, router: Router) -> dict:
             retries_known = False
         else:
             total_retries += retries
-        results.append(dict(id=case["id"], passed=passed, latency_ms=round(elapsed_ms, 3),
-                            cost_usd=float(cost) if cost is not None else None, retries=retries))
+        result = dict(id=case["id"], passed=passed, latency_ms=round(elapsed_ms, 3),
+                      cost_usd=float(cost) if cost is not None else None, retries=retries)
+        if model_run is not None:
+            result["model_run"] = model_run
+        results.append(result)
     correct = sum(result["passed"] for result in results)
     return dict(cases=results, correct=correct, total=len(results),
                 accuracy=correct / len(results) if results else None,
@@ -75,7 +101,7 @@ def evaluate(fixture: Path, cases: list, router: Router) -> dict:
                 retries=total_retries if retries_known else None)
 
 
-def bundled_evaluation(router: Router) -> dict:
+def bundled_evaluation(router: Router, *, observer: EvaluationObserver | None = None) -> dict:
     root = Path(__file__).resolve().parents[1]
     cases = json.loads((root / "eval" / "cases.json").read_text(encoding="utf-8"))
-    return evaluate(root / "fixtures" / "synthetic.csv", cases, router)
+    return evaluate(root / "fixtures" / "synthetic.csv", cases, router, observer=observer)

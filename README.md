@@ -39,10 +39,37 @@ CSV の必須ヘッダは `user_id, order_id, problem_id, original, answer_type,
 - `evaluate` は各問の構造化引数を通常の集計に渡し、返答の全候補・順序・整数件数が期待値と完全一致したときだけ 1 点とする。問いの自然言語から引数を抽出する機能は今回の評価範囲外。
 - 各問の応答時間は入力用 fixture の準備後、CSV の取込開始から候補の復元・採点までの実測ミリ秒。JSON に各問と平均を出す。正答率は正答数／全問数、正答 1 件あたりの費用は失敗分を含む合計推定 USD／正答数。0 正答・費用不明は null。再試行数は初回以降の呼び出しの合計で、不明なら null。
 
-## モデルと経路の差し替え
+## モデルを選ぶ・確認する
 
-CLI は固定の deterministic stub を使い、AWS SDK を読み込まない。定義済み分析は引数を検証し、低件数抑制と上位候補の選択を先に適用する。モデルに渡せるのは教材 ID と 7 つの整数件数。候補は ID 順で渡し、返答の順位を評価する。モデルが返す ID の過不足・重複を拒否し、表示する数値はローカル集計から復元する。
+`review` と `evaluate` は同じルートを使える。設定はコマンドごとに指定する。`models` は次の実行に使いたい引数を渡して設定を確認するためのコマンド。モデルや認証情報へのアクセスは発生しない。
 
-[アダプタとルータ](learning_signal_lab/report.py) で `Router(evidence) → Adapter`、`Adapter.answer(evidence) → Answer` を共通境界にした。`bundled_evaluation(fixed(Stub()))` と `bundled_evaluation(by_result_size(Stub(), Stub(), cutoff=2))` で固定経路・件数による切り替えを同じ評価に通せる。どちらも同一 stub を用いた接続確認で、モデル間の性能差は測れない。将来 NeMo Switchyard を組み込む場合も同じ入力制限・評価器を使い、経路選択で発生する費用・再試行も Answer に含める。[AWS の Switchyard 参考実装](https://aws.amazon.com/blogs/machine-learning/route-coding-agent-requests-to-the-right-model-on-amazon-bedrock-with-nvidia-nemo-switchyard/)
+| `--route` | 選択 |
+|---|---|
+| `stub`（既定） | ローカルの deterministic-stub。常にオフライン |
+| `ergo` | Bedrock Converse の Global プロファイル `global.amazon.ergo-1.0` に固定 |
+| `simple` | 抑制・limit 適用後の候補数が `--cutoff` 以下なら stub、超えたら Ergo（既定 4） |
+| `switchyard` | 利用者が用意した NeMo Switchyard 搭載 LiteLLM ゲートウェイにモデルグループを指定 |
 
-任意の BedrockErgo は明示的に渡された Bedrock Runtime クライアントの Converse を使い、Global プロファイル `global.amazon.ergo-1.0` を指定する。料金計算は 2026-12-02 に確認した Standard Global の非キャッシュ料金（入力／出力 100 万トークンあたり 1／3 USD）。使用量の欠落・キャッシュ利用・SDK 再試行などで全額を算定できない場合は不明とする。テストでは偽クライアントのみ使用した。実 Bedrock による請求・遅延、実 Switchyard の選択・接続は未検証。[AWS 公式モデルカード](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html)
+```sh
+.venv/bin/python -m learning_signal_lab models --route ergo
+.venv/bin/python -m learning_signal_lab review --csv fixtures/synthetic.csv --route simple --cutoff 4
+.venv/bin/python -m learning_signal_lab evaluate --route stub
+.venv/bin/python -m learning_signal_lab history --limit 5
+```
+
+`review --json` の `model_run` と `evaluate` の各問の `model_run` に、ルート、選択したバックエンド、要求したモデルまたはグループ（`requested_model`）、実行モデルの報告値（`reported_model`）、その出所（`model_source`）が入る。例えば stub は `deterministic-stub / local`。Switchyard はゲートウェイが返す `x-litellm-model-name` を記録する。ヘッダがない場合や値がグループ名の場合は未確認（null）。Bedrock Converse は要求したプロファイルを記録できるが、標準応答に実行モデルや処理先リージョンの明細がないので実行モデルは null。[Switchyard の応答ヘッダ](https://aws.amazon.com/blogs/machine-learning/route-coding-agent-requests-to-the-right-model-on-amazon-bedrock-with-nvidia-nemo-switchyard/)・[Converse の応答形式](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
+
+### ローカルの実行履歴
+
+分析用 DuckDB はインメモリ。モデル履歴は別ファイル `.private/model-runs.duckdb`（リポジトリ直下）に保存する。コマンドごとに `--db /local/path/runs.duckdb` で場所を選べる。別プロセスから同じ DB を指定して `history --json` を実行すれば、実行中の要求先と過去のモデルを確認できる。
+
+`run_history_v1` テーブルにモデル呼び出しごとの UUID、UTC 開始時刻、コマンド・評価問 ID、モデル情報、状態、採点結果、応答時間、再試行数、費用を記録する。分析段階で入力エラーになったときはモデル履歴を作らない。モデルを呼ぶ直前に `running` を保存し、正常な応答は `ok`、呼び出し失敗・無効な回答は `error` に更新する。評価では応答が有効でも順位を誤れば `ok` かつ `passed=false` になる。強制終了で完了を確認できなかった行は `running` のまま残る。履歴の `latency_ms` はモデル呼び出し開始から結果検証まで、評価の応答時間には CSV 取り込みも含む。入力パス・個票・問題別の集計値・プロンプト・回答本文・鍵は履歴に保存しない。
+
+### 任意の外部接続
+
+外部モデルを呼ぶ実行には `--allow-live` が必要。外部に渡す入力は抑制を通過した教材 ID と 7 つの件数だけ。CLI は返された ID の過不足や重複を検証し、表示する数値はローカル集計から復元する。
+
+- **Ergo** を使う場合は個人の AWS 環境で boto3 を追加する（`.venv/bin/python -m pip install boto3`）。`review` または `evaluate` に `--route ergo --region us-east-1 --allow-live` を指定する。Global の送信元リージョンは変更できる。非キャッシュ・再試行なしの Standard Global は 2026-12-02 確認の入力／出力 100 万トークンあたり 1／3 USD で推計する。[AWS モデルカード](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html)
+- **Switchyard** は事前構成済みゲートウェイの HTTPS ベース URL を `--switchyard-url`、モデルグループを `--switchyard-group`（既定 `switchyard`）で指定し、`--route switchyard --allow-live` を加える。必要なら利用者が個人環境の `SWITCHYARD_API_KEY` を設定する。ゲートウェイは OpenAI 互換の `/v1/chat/completions` を提供する。ゲートウェイから実行モデル・費用・再試行数の根拠が得られない項目は null。単一の教材レビュー要求を送るため、ツール実行履歴を使う Stage 戦略の有効性は別途評価が必要。
+
+オフライン検証には合成 fixture、偽の Bedrock クライアント、ループバックの模擬ゲートウェイを使う。実サービスへの認証・課金・デプロイはテストに含めない。
