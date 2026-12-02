@@ -1,0 +1,308 @@
+[
+  {
+    "id": "baseline",
+    "question": "ヒントを使った後、同じスキルの次の別問題で初回自力正答につながりにくい問題を、件数・分母付きで最大10件挙げてください。",
+    "min_learners": 5,
+    "limit": 10,
+    "expected": [
+      {
+        "problem_id": 300,
+        "hinted": 9,
+        "observed": 9,
+        "missing": 0,
+        "unaided": 3,
+        "incorrect": 6,
+        "other": 0,
+        "observed_learners": 9
+      },
+      {
+        "problem_id": 20,
+        "hinted": 6,
+        "observed": 6,
+        "missing": 0,
+        "unaided": 2,
+        "incorrect": 4,
+        "other": 0,
+        "observed_learners": 6
+      },
+      {
+        "problem_id": 100,
+        "hinted": 8,
+        "observed": 6,
+        "missing": 2,
+        "unaided": 2,
+        "incorrect": 2,
+        "other": 2,
+        "observed_learners": 5
+      },
+      {
+        "problem_id": 400,
+        "hinted": 5,
+        "observed": 5,
+        "missing": 0,
+        "unaided": 4,
+        "incorrect": 1,
+        "other": 0,
+        "observed_learners": 5
+      }
+    ]
+  },
+  {
+    "id": "rank_denominator",
+    "question": "同率の場合は後続観測数の多い問題を優先し、教材候補を1件だけ挙げてください。",
+    "min_learners": 5,
+    "limit": 1,
+    "expected": [
+      {
+        "problem_id": 300,
+        "hinted": 9,
+        "observed": 9,
+        "missing": 0,
+        "unaided": 3,
+        "incorrect": 6,
+        "other": 0,
+        "observed_learners": 9
+      }
+    ]
+  },
+  {
+    "id": "rank_problem_id",
+    "question": "後続観測数も等しい場合は問題IDの数値昇順で、教材候補を2件挙げてください。",
+    "min_learners": 5,
+    "limit": 2,
+    "expected": [
+      {
+        "problem_id": 300,
+        "hinted": 9,
+        "observed": 9,
+        "missing": 0,
+        "unaided": 3,
+        "incorrect": 6,
+        "other": 0,
+        "observed_learners": 9
+      },
+      {
+        "problem_id": 20,
+        "hinted": 6,
+        "observed": 6,
+        "missing": 0,
+        "unaided": 2,
+        "incorrect": 4,
+        "other": 0,
+        "observed_learners": 6
+      }
+    ]
+  },
+  {
+    "id": "distinct_learners",
+    "question": "後続が観測された学習者が6人以上いる教材候補を、内訳付きで挙げてください。",
+    "min_learners": 6,
+    "limit": 10,
+    "expected": [
+      {
+        "problem_id": 300,
+        "hinted": 9,
+        "observed": 9,
+        "missing": 0,
+        "unaided": 3,
+        "incorrect": 6,
+        "other": 0,
+        "observed_learners": 9
+      },
+      {
+        "problem_id": 20,
+        "hinted": 6,
+        "observed": 6,
+        "missing": 0,
+        "unaided": 2,
+        "incorrect": 4,
+        "other": 0,
+        "observed_learners": 6
+      }
+    ]
+  },
+  {
+    "id": "observed_outcomes",
+    "question": "この抽出ログで、初回自力正答・初回解答不正解・その他観測・記録なしを区別して候補の内訳を示してください。",
+    "min_learners": 5,
+    "limit": 10,
+    "expected": [
+      {
+        "problem_id": 100,
+        "hinted": 8,
+        "observed": 6,
+        "missing": 2,
+        "unaided": 2,
+        "incorrect": 2,
+        "other": 2,
+        "observed_learners": 5
+      }
+    ],
+    "orders": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      108,
+      109,
+      208,
+      209,
+      308,
+      309,
+      408,
+      409,
+      508,
+      509,
+      510,
+      511,
+      512,
+      513,
+      608,
+      609
+    ]
+  },
+  {
+    "id": "repeated_problem",
+    "question": "同じ問題の再出現を後続先に含めず、同一学習者の別のヒント利用は別起点として集計してください。",
+    "min_learners": 5,
+    "limit": 10,
+    "expected": [
+      {
+        "problem_id": 100,
+        "hinted": 6,
+        "observed": 6,
+        "missing": 0,
+        "unaided": 2,
+        "incorrect": 2,
+        "other": 2,
+        "observed_learners": 5
+      }
+    ],
+    "orders": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      108,
+      109,
+      208,
+      209,
+      308,
+      309,
+      408,
+      409
+    ]
+  },
+  {
+    "id": "next_eligible_order",
+    "question": "この抽出ログで、学習順序上最初の別問題を各起点から選び、複数スキルで重複する後続を1回だけ数えてください。",
+    "min_learners": 5,
+    "limit": 10,
+    "expected": [
+      {
+        "problem_id": 100,
+        "hinted": 8,
+        "observed": 6,
+        "missing": 2,
+        "unaided": 1,
+        "incorrect": 3,
+        "other": 2,
+        "observed_learners": 5
+      }
+    ],
+    "orders": [
+      7,
+      8,
+      9,
+      10,
+      12,
+      13,
+      108,
+      109,
+      208,
+      209,
+      308,
+      309,
+      408,
+      409,
+      508,
+      509,
+      510,
+      511,
+      512,
+      513,
+      608,
+      609
+    ]
+  },
+  {
+    "id": "missing_reduces_coverage",
+    "question": "学習者1人分の後続ログが欠けたこの抽出ログで、観測学習者5人以上の候補を挙げてください。",
+    "min_learners": 5,
+    "limit": 10,
+    "expected": [],
+    "orders": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      108,
+      109,
+      208,
+      308,
+      309,
+      408,
+      409,
+      508,
+      509,
+      510,
+      511,
+      512,
+      513,
+      608,
+      609
+    ]
+  },
+  {
+    "id": "suppress_repeated_learner",
+    "question": "後続観測が5件記録されたこの抽出ログで、観測学習者5人以上の候補を挙げてください。",
+    "min_learners": 5,
+    "limit": 10,
+    "expected": [],
+    "orders": [
+      4001,
+      4002,
+      4011,
+      4012,
+      4021,
+      4022,
+      4031,
+      4032,
+      4041,
+      4042
+    ]
+  },
+  {
+    "id": "all_missing",
+    "question": "起点はあるものの次の別問題が記録されていないこの抽出ログで、観測学習者5人以上の候補を挙げてください。",
+    "min_learners": 5,
+    "limit": 10,
+    "expected": [],
+    "orders": [
+      5001,
+      5011,
+      5021,
+      5031,
+      5041
+    ]
+  }
+]
