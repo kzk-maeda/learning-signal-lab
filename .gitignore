@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.private/
+.env*
+*.csv
+!fixtures/synthetic.csv
+*.tsv
+*.parquet
+*.duckdb*
+*.db
+*.zip
+*.pem
